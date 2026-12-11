@@ -7,10 +7,16 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     steps:
-      - name: Checkout kernel
+      - name: Checkout working kernel commit
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 15
+
+      - name: Revert broken commits and keep sweet.config
+        run: |
+          cp arch/arm64/configs/vendor/sweet.config /tmp/sweet.config.bak
+          git checkout HEAD~10
+          cp /tmp/sweet.config.bak arch/arm64/configs/vendor/sweet.config
 
       - name: Install dependencies
         run: |
@@ -29,8 +35,6 @@ jobs:
       - name: Build Kernel
         run: |
           set -o pipefail
-          sed -i 's/= {};/= { 0 };/g' include/linux/typecheck.h
-          grep -q "slab_flags_t" include/linux/types.h || sed -i '/typedef unsigned __bitwise gfp_t;/a typedef unsigned __bitwise slab_flags_t;' include/linux/types.h
           export PATH="$PWD/clang/bin:$PATH"
           export ARCH=arm64
           export SUBARCH=arm64
