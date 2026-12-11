@@ -25,8 +25,9 @@ jobs:
           wget -q "${GH}${PATH_CLANG}" -O clang.tar.gz
           tar -xzf clang.tar.gz -C clang
 
-      - name: Build Kernel
+      - name: Fix typecheck and Build Kernel
         run: |
+          sed -i 's/= {};/= { 0 };/g' include/linux/typecheck.h
           export PATH="$PWD/clang/bin:$PATH"
           export ARCH=arm64
           export SUBARCH=arm64
@@ -34,7 +35,7 @@ jobs:
           ./scripts/config --file out/.config --set-val LITTLE_CPU_MASK 63
           ./scripts/config --file out/.config --set-val BIG_CPU_MASK 192
           make O=out ARCH=arm64 olddefconfig
-          make -j$(nproc) O=out ARCH=arm64 CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- KCFLAGS="-std=gnu89 -Wno-error" Image.gz dtbo.img
+          make -j$(nproc) O=out ARCH=arm64 CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- Image.gz dtbo.img
 
       - name: Package AnyKernel3
         run: |
