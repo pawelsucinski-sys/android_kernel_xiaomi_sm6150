@@ -30,6 +30,7 @@ jobs:
         run: |
           set -o pipefail
           sed -i 's/= {};/= { 0 };/g' include/linux/typecheck.h
+          grep -q "slab_flags_t" include/linux/types.h || sed -i '/typedef unsigned __bitwise gfp_t;/a typedef unsigned __bitwise slab_flags_t;' include/linux/types.h
           export PATH="$PWD/clang/bin:$PATH"
           export ARCH=arm64
           export SUBARCH=arm64
