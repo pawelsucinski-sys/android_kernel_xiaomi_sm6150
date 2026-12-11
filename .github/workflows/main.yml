@@ -20,7 +20,9 @@ jobs:
       - name: Download Clang
         run: |
           mkdir -p clang
-          wget -q https://googlesource.com -O clang.tar.gz
+          HOST="https://googlesource.com"
+          PATH_CLANG="/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r530567.tar.gz"
+          wget -q "${HOST}${PATH_CLANG}" -O clang.tar.gz
           tar -xzf clang.tar.gz -C clang
 
       - name: Build Kernel
@@ -33,7 +35,9 @@ jobs:
 
       - name: Package AnyKernel3
         run: |
-          git clone --depth=1 -b sweet https://github.com AnyKernel3
+          GH="https://github.com"
+          REPO="/tbyool/AnyKernel3.git"
+          git clone --depth=1 -b sweet "${GH}${REPO}" AnyKernel3
           cp out/arch/arm64/boot/Image.gz AnyKernel3/
           cp out/arch/arm64/boot/dtbo.img AnyKernel3/
           find out/arch/arm64/boot/dts/qcom -name "*.dtb" -exec cat {} + > AnyKernel3/dtb.img
