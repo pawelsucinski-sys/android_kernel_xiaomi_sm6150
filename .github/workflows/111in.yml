@@ -5,7 +5,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout kernel
         uses: actions/checkout@v4
@@ -15,27 +15,31 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3 cpio device-tree-compiler
+          sudo apt-get install -y bc build-essential bison flex zip curl git wget \
+            libssl-dev libelf-dev zstd lld python3 python-is-python3 cpio unzip \
+            binutils-aarch64-linux-gnu binutils-arm-linux-gnueabi
 
-      - name: Download Latest Clang
+      - name: Download Neutron Clang
         run: |
-          mkdir -p clang
           API="https://api.github"
-          PATH_API=".com/repos/ZyCromerZ/Clang/releases/latest"
-          URL=$(curl -s "${API}${PATH_API}" | grep "browser_download_url.*tar.gz" | head -n 1 | cut -d '"' -f 4)
-          wget -q "$URL" -O clang.tar.gz
-          tar -xzf clang.tar.gz -C clang
+          PATH_API=".com/repos/Neutron-Toolchains/clang-build-catalogue/releases/latest"
+          TC_URL="$(curl -fsSL "${API}${PATH_API}" | grep -o '"browser_download_url": *"[^"]*"' | head -n1 | cut -d '"' -f4)"
+          mkdir -p clang
+          curl -fL -o /tmp/clang.tar.zst "$TC_URL"
+          tar --zstd -C clang -xf /tmp/clang.tar.zst
+          rm -f /tmp/clang.tar.zst
 
       - name: Build Kernel
         run: |
           set -o pipefail
+          sed -i 's/= {};/= { 0 };/g' include/linux/typecheck.h
           export PATH="$PWD/clang/bin:$PATH"
-          export ARCH=arm64
-          export SUBARCH=arm64
-          make O=out ARCH=arm64 sweet_defconfig
-          ./scripts/config --file out/.config --enable MAC80211 --enable CFG80211_WEXT --enable ATH9K_HTC --enable RT2800USB --enable RTL8187
-          make O=out ARCH=arm64 olddefconfig
-          make -j$(nproc) O=out ARCH=arm64 CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- KCFLAGS="-Wno-error" Image.gz dtbo.img 2>&1 | tee build.log || { grep -iE "error:|undefined reference" build.log | tail -n 25; exit 1; }
+          export MAKE_ARGS="ARCH=arm64 LLVM=1 LLVM_IAS=1 LD=ld.lld CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- CROSS_COMPILE_ARM32=arm-linux-gnueabi-"
+          mkdir -p out
+          make O=out $MAKE_ARGS sweet_defconfig
+          ./scripts/config --file out/.config --disable CC_WERROR --enable MAC80211 --enable CFG80211_WEXT --enable ATH9K_HTC --enable RT2800USB --enable RTL8187
+          { yes "" 2>/dev/null || true; } | make O=out $MAKE_ARGS olddefconfig
+          make -j$(nproc) O=out $MAKE_ARGS Image.gz dtbo.img
 
       - name: Package AnyKernel3
         run: |
