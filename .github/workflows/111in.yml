@@ -41,7 +41,7 @@ jobs:
         run: |
           GH="https://github"
           DOM=".com/tbyool/AnyKernel3.git"
-          git clone --depth=1 -b sweet "${GH}${DOM}" AnyKernel3
+          git clone --depth=1 "${GH}${DOM}" AnyKernel3
           cp out/arch/arm64/boot/Image.gz AnyKernel3/
           cp out/arch/arm64/boot/dtbo.img AnyKernel3/
           find out/arch/arm64/boot/dts/qcom -name "*.dtb" -exec cat {} + > AnyKernel3/dtb.img
