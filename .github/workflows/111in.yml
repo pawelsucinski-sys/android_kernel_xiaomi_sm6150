@@ -37,9 +37,9 @@ jobs:
           export MAKE_ARGS="ARCH=arm64 LLVM=1 LLVM_IAS=1 LD=ld.lld CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- CROSS_COMPILE_ARM32=arm-linux-gnueabi-"
           mkdir -p out
           make O=out $MAKE_ARGS sweet_defconfig
-          ./scripts/config --file out/.config --disable CC_WERROR --enable MODULES --enable MODULE_UNLOAD --enable MAC80211 --enable CFG80211_WEXT --module ATH9K_HTC --enable RT2800USB --enable RTL8187
+          ./scripts/config --file out/.config --disable CC_WERROR --enable MAC80211 --enable CFG80211_WEXT --enable RT2800USB --enable RTL8187 --enable RTL8192CU --enable RTL8XXXU --enable MT7601U
           { yes "" 2>/dev/null || true; } | make O=out $MAKE_ARGS olddefconfig
-          make -j$(nproc) O=out $MAKE_ARGS Image.gz dtbo.img modules
+          make -j$(nproc) O=out $MAKE_ARGS Image.gz dtbo.img
 
       - name: Package AnyKernel3
         run: |
@@ -49,8 +49,6 @@ jobs:
           if [ -f out/arch/arm64/boot/Image.gz-dtb ]; then cp out/arch/arm64/boot/Image.gz-dtb AnyKernel3/; elif [ -f out/arch/arm64/boot/Image.gz ]; then cp out/arch/arm64/boot/Image.gz AnyKernel3/; else gzip -c out/arch/arm64/boot/Image > AnyKernel3/Image.gz; fi
           if [ -f out/arch/arm64/boot/dtbo.img ]; then cp out/arch/arm64/boot/dtbo.img AnyKernel3/; fi
           find out/arch/arm64/boot/dts/qcom -name "*.dtb" -exec cat {} + > AnyKernel3/dtb.img || true
-          mkdir -p AnyKernel3/modules/system/lib/modules
-          find out -name "*.ko" -exec cp {} AnyKernel3/modules/system/lib/modules/ \;
           cd AnyKernel3 && zip -r9 ../Spiteful-WiFi-sweet.zip * -x .git README.md *placeholder
 
       - name: Upload Kernel
