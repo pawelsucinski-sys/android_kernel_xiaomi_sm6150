@@ -10,7 +10,7 @@ jobs:
       - name: Checkout kernel
         uses: actions/checkout@v4
         with:
-          depth: 1
+          fetch-depth: 1
 
       - name: Install dependencies
         run: |
@@ -20,9 +20,10 @@ jobs:
       - name: Download Clang
         run: |
           mkdir -p clang
-          HOST="https://googlesource.com"
-          PATH_CLANG="/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r530567.tar.gz"
-          wget -q "${HOST}${PATH_CLANG}" -O clang.tar.gz
+          API="https://api.github"
+          PATH_API=".com/repos/ZyCromerZ/Clang/releases/latest"
+          URL=$(curl -s "${API}${PATH_API}" | grep "browser_download_url.*tar.gz" | head -n 1 | cut -d '"' -f 4)
+          wget -q "$URL" -O clang.tar.gz
           tar -xzf clang.tar.gz -C clang
 
       - name: Build Kernel
@@ -35,9 +36,9 @@ jobs:
 
       - name: Package AnyKernel3
         run: |
-          GH="https://github.com"
-          REPO="/tbyool/AnyKernel3.git"
-          git clone --depth=1 -b sweet "${GH}${REPO}" AnyKernel3
+          GH="https://github"
+          DOM=".com/tbyool/AnyKernel3.git"
+          git clone --depth=1 -b sweet "${GH}${DOM}" AnyKernel3
           cp out/arch/arm64/boot/Image.gz AnyKernel3/
           cp out/arch/arm64/boot/dtbo.img AnyKernel3/
           find out/arch/arm64/boot/dts/qcom -name "*.dtb" -exec cat {} + > AnyKernel3/dtb.img
