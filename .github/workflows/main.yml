@@ -32,6 +32,7 @@ jobs:
           export ARCH=arm64
           export SUBARCH=arm64
           make O=out ARCH=arm64 vendor/sdmsteppe-perf_defconfig vendor/sweet.config
+          yes "" | make O=out ARCH=arm64 olddefconfig
           make -j$(nproc) O=out ARCH=arm64 CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- Image.gz dtbo.img
 
       - name: Package AnyKernel3
@@ -49,3 +50,4 @@ jobs:
         with:
           name: Spiteful-WiFi-sweet
           path: Spiteful-WiFi-sweet.zip
+
