@@ -20,10 +20,13 @@ jobs:
             binutils-aarch64-linux-gnu binutils-arm-linux-gnueabi
 
       - name: Download Neutron Clang
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           API="https://api.github"
           PATH_API=".com/repos/Neutron-Toolchains/clang-build-catalogue/releases/latest"
-          TC_URL="$(curl -fsSL "${API}${PATH_API}" | grep -o '"browser_download_url": *"[^"]*"' | head -n1 | cut -d '"' -f4)"
+          TC_URL="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "${API}${PATH_API}" | grep -o '"browser_download_url": *"[^"]*\.tar\.zst"' | head -n1 | cut -d '"' -f4)"
+          echo "Downloading: $TC_URL"
           mkdir -p clang
           curl -fL -o /tmp/clang.tar.zst "$TC_URL"
           tar --zstd -C clang -xf /tmp/clang.tar.zst
