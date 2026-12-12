@@ -43,6 +43,8 @@ jobs:
 
           ./scripts/config --file out/.config \
             --disable CC_WERROR \
+            --disable ATH9K_HTC \
+            --disable CARL9170 \
             --enable NETFILTER \
             --enable NETFILTER_ADVANCED \
             --enable NETFILTER_NETLINK \
@@ -121,8 +123,6 @@ jobs:
             --enable RT2800USB \
             --enable RT2X00_LIB_USB \
             --enable MT7601U \
-            --enable CARL9170 \
-            --enable ATH9K_HTC \
             --enable ZD1211RW \
             --enable USB_SERIAL \
             --enable USB_SERIAL_GENERIC \
