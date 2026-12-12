@@ -150,7 +150,7 @@ jobs:
             --enable HIDRAW
 
           make O=out $MAKE_ARGS olddefconfig < /dev/null
-          cp out/.config .config
+          cp .config out/.config 2>/dev/null || cp out/.config .config
 
           echo "=== PODSUMOWANIE NETHUNTER W CONFIG ==="
           grep -E "^CONFIG_(MAC80211|CFG80211|WIRELESS_EXT|RTL8187|RTL8192CU|RTL8XXXU|RT2800USB|MT7601U|ZD1211RW|USB_GADGET|USB_CONFIGFS|USB_CONFIGFS_F_HID|USB_SERIAL|HIDRAW|NETFILTER_XT_TARGET_TPROXY|NETFILTER_XT_MATCH_OWNER)=" out/.config || true
@@ -160,7 +160,7 @@ jobs:
             exit 1
           fi
 
-          make -j$(nproc) O=out$MAKE_ARGS Image.gz dtbo.img
+          make -j$(nproc) O=out $MAKE_ARGS Image.gz dtbo.img
 
       - name: Package AnyKernel3
         run: |
@@ -184,4 +184,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Spiteful-WiFi-sweet
-          path: Spiteful-WiFi-sweet.
+          path: Spiteful-WiFi-sweet.zip
