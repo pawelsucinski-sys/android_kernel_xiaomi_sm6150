@@ -122,4 +122,56 @@ jobs:
             --enable CFG80211 \
             --enable CFG80211_WEXT \
             --enable MAC80211 \
-            --enable MAC
+            --enable MAC80211_RC_MINSTREL \
+            --enable MAC80211_RC_MINSTREL_HT \
+            --enable MAC80211_MESH \
+            --enable WLAN \
+            --enable WLAN_VENDOR_REALTEK \
+            --enable WLAN_VENDOR_RALINK \
+            --enable WLAN_VENDOR_MEDIATEK \
+            --enable WLAN_VENDOR_ZYDAS \
+            --enable USB_NET_RNDIS_WLAN \
+            --enable RTL8187 \
+            --enable RTL8192CU \
+            --enable RTL8XXXU \
+            --enable RT2800USB \
+            --enable RT2X00_LIB_USB \
+            --enable MT7601U \
+            --enable ZD1211RW \
+            --enable USB_SERIAL \
+            --enable USB_SERIAL_GENERIC \
+            --enable USB_SERIAL_CP210X \
+            --enable USB_SERIAL_FTDI_SIO \
+            --enable USB_SERIAL_PL2303 \
+            --enable USB_ACM \
+            --enable USB_GADGET \
+            --enable USB_CONFIGFS \
+            --enable USB_CONFIGFS_F_HID \
+            --enable HIDRAW
+
+          make $MAKE_ARGS olddefconfig < /dev/null
+          make -j1 $MAKE_ARGS Image.gz dtbo.img
+
+      - name: Package AnyKernel3
+        run: |
+          set -euo pipefail
+          git clone --depth=1 https://github.com/tbyool/AnyKernel3.git AnyKernel3
+          if [ -f arch/arm64/boot/Image.gz ]; then
+            cp arch/arm64/boot/Image.gz AnyKernel3/
+          elif [ -f arch/arm64/boot/Image ]; then
+            gzip -c arch/arm64/boot/Image > AnyKernel3/Image.gz
+          else
+            echo "BŁĄD: brak Image.gz / Image" >&2
+            exit 1
+          fi
+          if [ -f arch/arm64/boot/dtbo.img ]; then
+            cp arch/arm64/boot/dtbo.img AnyKernel3/
+          fi
+          find arch/arm64/boot/dts/qcom -name "*.dtb" -exec cat {} + > AnyKernel3/dtb.img || true
+          (cd AnyKernel3 && zip -r9 ../Spiteful-WiFi-sweet.zip * -x .git README.md '*placeholder')
+
+      - name: Upload Kernel
+        uses: actions/upload-artifact@v4
+        with:
+          name: Spiteful-WiFi-sweet
+          path: Spiteful-WiFi-sweet.zip
