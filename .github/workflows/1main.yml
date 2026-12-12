@@ -1,50 +1,120 @@
-name: Build Spiteful WiFi Kernel
-
-on:
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-22.04
-    steps:
-      - name: Checkout kernel
-        uses: actions/checkout@v4
-        with:
-          depth: 1
-
-      - name: Install dependencies
+- name: Build Kernel
         run: |
-          sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3 cpio device-tree-compiler
-
-      - name: Download Clang
-        run: |
-          mkdir -p clang
-          HOST="https://googlesource.com"
-          PATH_CLANG="/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r530567.tar.gz"
-          wget -q "${HOST}${PATH_CLANG}" -O clang.tar.gz
-          tar -xzf clang.tar.gz -C clang
-
-      - name: Build Kernel
-        run: |
+          set -euo pipefail
+          sed -i 's/= {};/= { 0 };/g' include/linux/typecheck.h
           export PATH="$PWD/clang/bin:$PATH"
-          export ARCH=arm64
-          export SUBARCH=arm64
-          make O=out ARCH=arm64 vendor/sdmsteppe-perf_defconfig vendor/sweet.config
-          make -j$(nproc) O=out ARCH=arm64 CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- Image.gz dtbo.img
+          export MAKE_ARGS="ARCH=arm64 LLVM=1 LLVM_IAS=1 LD=ld.lld CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- CROSS_COMPILE_ARM32=arm-linux-gnueabi-"
+          mkdir -p out
+          make O=out $MAKE_ARGS sweet_defconfig
 
-      - name: Package AnyKernel3
-        run: |
-          GH="https://github.com"
-          REPO="/tbyool/AnyKernel3.git"
-          git clone --depth=1 -b sweet "${GH}${REPO}" AnyKernel3
-          cp out/arch/arm64/boot/Image.gz AnyKernel3/
-          cp out/arch/arm64/boot/dtbo.img AnyKernel3/
-          find out/arch/arm64/boot/dts/qcom -name "*.dtb" -exec cat {} + > AnyKernel3/dtb.img
-          cd AnyKernel3 && zip -r9 ../Spiteful-WiFi-sweet.zip * -x .git README.md *placeholder
+          ./scripts/config --file out/.config \
+            --disable CC_WERROR \
+            --disable ATH9K_HTC \
+            --disable CARL9170 \
+            --enable NETFILTER \
+            --enable NETFILTER_ADVANCED \
+            --enable NETFILTER_NETLINK \
+            --enable NETFILTER_NETLINK_QUEUE \
+            --enable NETFILTER_NETLINK_LOG \
+            --enable NF_CONNTRACK \
+            --enable NF_NAT \
+            --enable NETFILTER_XTABLES \
+            --enable NETFILTER_XT_MARK \
+            --enable NETFILTER_XT_CONNMARK \
+            --enable NETFILTER_XT_TARGET_CLASSIFY \
+            --enable NETFILTER_XT_TARGET_CONNMARK \
+            --enable NETFILTER_XT_TARGET_CT \
+            --enable NETFILTER_XT_TARGET_DSCP \
+            --enable NETFILTER_XT_TARGET_HL \
+            --enable NETFILTER_XT_TARGET_LOG \
+            --enable NETFILTER_XT_TARGET_MARK \
+            --enable NETFILTER_XT_TARGET_NFLOG \
+            --enable NETFILTER_XT_TARGET_NFQUEUE \
+            --enable NETFILTER_XT_TARGET_NOTRACK \
+            --enable NETFILTER_XT_TARGET_REDIRECT \
+            --enable NETFILTER_XT_TARGET_TEE \
+            --enable NETFILTER_XT_TARGET_TPROXY \
+            --enable NETFILTER_XT_TARGET_TRACE \
+            --enable NETFILTER_XT_TARGET_TCPMSS \
+            --enable NETFILTER_XT_MATCH_ADDRTYPE \
+            --enable NETFILTER_XT_MATCH_BPF \
+            --enable NETFILTER_XT_MATCH_COMMENT \
+            --enable NETFILTER_XT_MATCH_CONNBYTES \
+            --enable NETFILTER_XT_MATCH_CONNLIMIT \
+            --enable NETFILTER_XT_MATCH_CONNMARK \
+            --enable NETFILTER_XT_MATCH_CONNTRACK \
+            --enable NETFILTER_XT_MATCH_DSCP \
+            --enable NETFILTER_XT_MATCH_ECN \
+            --enable NETFILTER_XT_MATCH_ESP \
+            --enable NETFILTER_XT_MATCH_HASHLIMIT \
+            --enable NETFILTER_XT_MATCH_HELPER \
+            --enable NETFILTER_XT_MATCH_HL \
+            --enable NETFILTER_XT_MATCH_IPRANGE \
+            --enable NETFILTER_XT_MATCH_LENGTH \
+            --enable NETFILTER_XT_MATCH_LIMIT \
+            --enable NETFILTER_XT_MATCH_MAC \
+            --enable NETFILTER_XT_MATCH_MARK \
+            --enable NETFILTER_XT_MATCH_MULTIPORT \
+            --enable NETFILTER_XT_MATCH_OWNER \
+            --enable NETFILTER_XT_MATCH_PKTTYPE \
+            --enable NETFILTER_XT_MATCH_POLICY \
+            --enable NETFILTER_XT_MATCH_QUOTA \
+            --enable NETFILTER_XT_MATCH_QUOTA2 \
+            --enable NETFILTER_XT_MATCH_RECENT \
+            --enable NETFILTER_XT_MATCH_SOCKET \
+            --enable NETFILTER_XT_MATCH_STATE \
+            --enable NETFILTER_XT_MATCH_STATISTIC \
+            --enable NETFILTER_XT_MATCH_STRING \
+            --enable NETFILTER_XT_MATCH_TCPMSS \
+            --enable NETFILTER_XT_MATCH_TIME \
+            --enable NETFILTER_XT_MATCH_U32 \
+            --enable CRYPTO_ARC4 \
+            --enable CRYPTO_CCM \
+            --enable CRYPTO_GCM \
+            --enable CRYPTO_CMAC \
+            --enable CRC_CCITT \
+            --enable WIRELESS \
+            --enable WIRELESS_EXT \
+            --enable CFG80211 \
+            --enable CFG80211_WEXT \
+            --enable MAC80211 \
+            --enable MAC80211_RC_MINSTREL \
+            --enable MAC80211_RC_MINSTREL_HT \
+            --enable MAC80211_MESH \
+            --enable WLAN \
+            --enable WLAN_VENDOR_REALTEK \
+            --enable WLAN_VENDOR_RALINK \
+            --enable WLAN_VENDOR_MEDIATEK \
+            --enable WLAN_VENDOR_ZYDAS \
+            --enable USB_NET_RNDIS_WLAN \
+            --enable RTL8187 \
+            --enable RTL8192CU \
+            --enable RTL8XXXU \
+            --enable RT2800USB \
+            --enable RT2X00_LIB_USB \
+            --enable MT7601U \
+            --enable ZD1211RW \
+            --enable USB_SERIAL \
+            --enable USB_SERIAL_GENERIC \
+            --enable USB_SERIAL_CP210X \
+            --enable USB_SERIAL_FTDI_SIO \
+            --enable USB_SERIAL_PL2303 \
+            --enable USB_ACM \
+            --enable USB_GADGET \
+            --enable USB_CONFIGFS \
+            --enable USB_CONFIGFS_F_HID \
+            --enable HIDRAW
 
-      - name: Upload Kernel
-        uses: actions/upload-artifact@v4
-        with:
-          name: Spiteful-WiFi-sweet
-          path: Spiteful-WiFi-sweet.zip
+          make O=out $MAKE_ARGS olddefconfig < /dev/null
+
+          echo "=== PODSUMOWANIE NETHUNTER W CONFIG ==="
+          grep -E "^CONFIG_(MAC80211|CFG80211|WIRELESS_EXT|RTL8187|RTL8192CU|RTL8XXXU|RT2800USB|MT7601U|ZD1211RW|USB_GADGET|USB_CONFIGFS|USB_CONFIGFS_F_HID|USB_SERIAL|HIDRAW|NETFILTER_XT_TARGET_TPROXY|NETFILTER_XT_MATCH_OWNER)=" out/.config || true
+
+          if ! grep -q "^CONFIG_MAC80211=y" out/.config; then
+            echo "=== ZALEŻNOŚCI MAC80211 W NET/MAC80211/KCONFIG ==="
+            sed -n '/^config MAC80211$/,/^config /p' net/mac80211/Kconfig || true
+            echo "=== BŁĄD: CONFIG_MAC80211 nie weszło do out/.config ===" >&2
+            exit 1
+          fi
+
+          make -j$(nproc) O=out $MAKE_ARGS Image.gz dtbo.img
