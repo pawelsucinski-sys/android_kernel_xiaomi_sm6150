@@ -1,4 +1,47 @@
-- name: Build Kernel
+name: Build Final WiFi Kernel
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout kernel
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc build-essential bison flex zip curl git wget \
+            libssl-dev libelf-dev zstd lld python3 python-is-python3 cpio unzip \
+            binutils-aarch64-linux-gnu binutils-arm-linux-gnueabi
+
+      - name: Download Clang
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          API="https://api.github.com/repos/Neutron-Toolchains/clang-build-catalogue/releases/latest"
+          TC_URL="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "$API" \
+            | grep -oE '"browser_download_url":[[:space:]]*"[^"]+\.tar\.(zst|xz|gz)"' \
+            | head -n1 | cut -d '"' -f4)"
+          echo "Downloading: $TC_URL"
+          test -n "$TC_URL"
+          mkdir -p clang
+          curl -fL --retry 3 -o /tmp/clang_pkg "$TC_URL"
+          case "$TC_URL" in
+            *.tar.zst) tar --zstd -C clang -xf /tmp/clang_pkg ;;
+            *.tar.xz)  tar -C clang -xf /tmp/clang_pkg ;;
+            *.tar.gz)  tar -xzf /tmp/clang_pkg -C clang ;;
+            *) echo "Nieznane archiwum: $TC_URL" >&2; exit 1 ;;
+          esac
+          rm -f /tmp/clang_pkg
+
+      - name: Build Kernel
         run: |
           set -euo pipefail
           sed -i 's/= {};/= { 0 };/g' include/linux/typecheck.h
@@ -117,4 +160,22 @@
             exit 1
           fi
 
-          make -j$(nproc) O=out $MAKE_ARGS Image.gz dtbo.img
+          make -j$(nproc) O=out$MAKE_ARGS Image.gz dtbo.img
+
+      - name: Package AnyKernel3
+        run: |
+          set -euo pipefail
+          git clone --depth=1 https://github.com/tbyool/AnyKernel3.git AnyKernel3
+          if [ -f out/arch/arm64/boot/Image.gz ]; then
+            cp out/arch/arm64/boot/Image.gz AnyKernel3/
+          elif [ -f out/arch/arm64/boot/Image ]; then
+            gzip -c out/arch/arm64/boot/Image > AnyKernel3/Image.gz
+          else
+            echo "BŁĄD: brak Image.gz / Image" >&2
+            exit 1
+          fi
+          if [ -f out/arch/arm64/boot/dtbo.img ]; then
+            cp out/arch/arm64/boot/dtbo.img AnyKernel3/
+          fi
+          find out/arch/arm64/boot/dts/qcom -name "*.dtb" -exec cat {} + > AnyKernel3/dtb.img || true
+          (cd AnyKernel3 && zip -
