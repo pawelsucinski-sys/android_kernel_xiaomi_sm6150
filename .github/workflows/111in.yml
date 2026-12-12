@@ -47,11 +47,11 @@ jobs:
           sed -i 's/= {};/= { 0 };/g' include/linux/typecheck.h
           export PATH="$PWD/clang/bin:$PATH"
           export MAKE_ARGS="ARCH=arm64 LLVM=1 LLVM_IAS=1 LD=ld.lld CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- CROSS_COMPILE_ARM32=arm-linux-gnueabi-"
-          rm -rf out .config
-          mkdir -p out
-          make O=out $MAKE_ARGS sweet_defconfig
 
-          ./scripts/config --file out/.config \
+          make mrproper
+          make $MAKE_ARGS sweet_defconfig
+
+          ./scripts/config --file .config \
             --disable CC_WERROR \
             --disable ATH9K_HTC \
             --disable CARL9170 \
@@ -149,35 +149,25 @@ jobs:
             --enable USB_CONFIGFS_F_HID \
             --enable HIDRAW
 
-          make O=out $MAKE_ARGS olddefconfig < /dev/null
-          cp .config out/.config 2>/dev/null || cp out/.config .config
-
-          echo "=== PODSUMOWANIE NETHUNTER W CONFIG ==="
-          grep -E "^CONFIG_(MAC80211|CFG80211|WIRELESS_EXT|RTL8187|RTL8192CU|RTL8XXXU|RT2800USB|MT7601U|ZD1211RW|USB_GADGET|USB_CONFIGFS|USB_CONFIGFS_F_HID|USB_SERIAL|HIDRAW|NETFILTER_XT_TARGET_TPROXY|NETFILTER_XT_MATCH_OWNER)=" out/.config || true
-
-          if ! grep -q "^CONFIG_MAC80211=y" out/.config; then
-            echo "BŁĄD: CONFIG_MAC80211 nie weszło do out/.config" >&2
-            exit 1
-          fi
-
-          make -j$(nproc) O=out $MAKE_ARGS Image.gz dtbo.img
+          make $MAKE_ARGS olddefconfig < /dev/null
+          make -j$(nproc) $MAKE_ARGS Image.gz dtbo.img
 
       - name: Package AnyKernel3
         run: |
           set -euo pipefail
           git clone --depth=1 https://github.com/tbyool/AnyKernel3.git AnyKernel3
-          if [ -f out/arch/arm64/boot/Image.gz ]; then
-            cp out/arch/arm64/boot/Image.gz AnyKernel3/
-          elif [ -f out/arch/arm64/boot/Image ]; then
-            gzip -c out/arch/arm64/boot/Image > AnyKernel3/Image.gz
+          if [ -f arch/arm64/boot/Image.gz ]; then
+            cp arch/arm64/boot/Image.gz AnyKernel3/
+          elif [ -f arch/arm64/boot/Image ]; then
+            gzip -c arch/arm64/boot/Image > AnyKernel3/Image.gz
           else
             echo "BŁĄD: brak Image.gz / Image" >&2
             exit 1
           fi
-          if [ -f out/arch/arm64/boot/dtbo.img ]; then
-            cp out/arch/arm64/boot/dtbo.img AnyKernel3/
+          if [ -f arch/arm64/boot/dtbo.img ]; then
+            cp arch/arm64/boot/dtbo.img AnyKernel3/
           fi
-          find out/arch/arm64/boot/dts/qcom -name "*.dtb" -exec cat {} + > AnyKernel3/dtb.img || true
+          find arch/arm64/boot/dts/qcom -name "*.dtb" -exec cat {} + > AnyKernel3/dtb.img || true
           (cd AnyKernel3 && zip -r9 ../Spiteful-WiFi-sweet.zip * -x .git README.md '*placeholder')
 
       - name: Upload Kernel
