@@ -45,6 +45,14 @@ jobs:
         run: |
           set -euo pipefail
           sed -i 's/= {};/= { 0 };/g' include/linux/typecheck.h
+          python3 - <<'EOF'
+          p = "drivers/media/platform/msm/camera/cam_utils/cam_trace.h"
+          txt = open(p, "r", encoding="utf-8", errors="ignore").read()
+          txt = txt.replace("#define TRACE_INCLUDE_PATH .", "#define TRACE_INCLUDE_PATH ../../drivers/media/platform/msm/camera/cam_utils")
+          open(p, "w", encoding="utf-8").write(txt)
+          EOF
+          echo 'ccflags-y += -Idrivers/media/platform/msm/camera/cam_utils' >> drivers/media/platform/msm/camera/cam_utils/Makefile
+
           export PATH="$PWD/clang/bin:$PATH"
           export MAKE_ARGS="ARCH=arm64 LLVM=1 LLVM_IAS=1 LD=ld.lld CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- CROSS_COMPILE_ARM32=arm-linux-gnueabi-"
 
@@ -150,7 +158,7 @@ jobs:
             --enable HIDRAW
 
           make $MAKE_ARGS olddefconfig < /dev/null
-          make -j1 $MAKE_ARGS Image.gz dtbo.img
+          make -j$(nproc) $MAKE_ARGS Image.gz dtbo.img
 
       - name: Package AnyKernel3
         run: |
