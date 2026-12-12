@@ -1,39 +1,4 @@
-name: Build Final WiFi Kernel
-
-on:
-  push:
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout kernel
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y bc build-essential bison flex zip curl git wget \
-            libssl-dev libelf-dev zstd lld python3 python-is-python3 cpio unzip \
-            binutils-aarch64-linux-gnu binutils-arm-linux-gnueabi
-
-      - name: Download Neutron Clang
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          API="https://api.github"
-          PATH_API=".com/repos/Neutron-Toolchains/clang-build-catalogue/releases/latest"
-          TC_URL="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "${API}${PATH_API}" | grep -o '"browser_download_url": *"[^"]*\.tar\.zst"' | head -n1 | cut -d '"' -f4)"
-          echo "Downloading: $TC_URL"
-          mkdir -p clang
-          curl -fL -o /tmp/clang.tar.zst "$TC_URL"
-          tar --zstd -C clang -xf /tmp/clang.tar.zst
-          rm -f /tmp/clang.tar.zst
-
-      - name: Build Kernel
+- name: Build Kernel
         run: |
           set -euo pipefail
           sed -i 's/= {};/= { 0 };/g' include/linux/typecheck.h
@@ -44,6 +9,8 @@ jobs:
 
           ./scripts/config --file out/.config \
             --disable CC_WERROR \
+            --disable ATH9K_HTC \
+            --disable CARL9170 \
             --enable NETFILTER \
             --enable NETFILTER_ADVANCED \
             --enable NETFILTER_NETLINK \
@@ -115,14 +82,11 @@ jobs:
             --enable MAC80211_RC_MINSTREL_HT \
             --enable MAC80211_MESH \
             --enable WLAN \
-            --enable WLAN_VENDOR_ATH \
             --enable WLAN_VENDOR_REALTEK \
             --enable WLAN_VENDOR_RALINK \
             --enable WLAN_VENDOR_MEDIATEK \
             --enable WLAN_VENDOR_ZYDAS \
             --enable USB_NET_RNDIS_WLAN \
-            --enable ATH9K_HTC \
-            --enable CARL9170 \
             --enable RTL8187 \
             --enable RTL8192CU \
             --enable RTL8XXXU \
@@ -144,7 +108,7 @@ jobs:
           make O=out $MAKE_ARGS olddefconfig < /dev/null
 
           echo "=== PODSUMOWANIE NETHUNTER W CONFIG ==="
-          grep -E "^CONFIG_(MAC80211|CFG80211|WIRELESS_EXT|ATH9K_HTC|CARL9170|RTL8187|RTL8192CU|RTL8XXXU|RT2800USB|MT7601U|ZD1211RW|USB_GADGET|USB_CONFIGFS|USB_CONFIGFS_F_HID|USB_SERIAL|HIDRAW|NETFILTER_XT_TARGET_TPROXY|NETFILTER_XT_MATCH_OWNER)=" out/.config || true
+          grep -E "^CONFIG_(MAC80211|CFG80211|WIRELESS_EXT|RTL8187|RTL8192CU|RTL8XXXU|RT2800USB|MT7601U|ZD1211RW|USB_GADGET|USB_CONFIGFS|USB_CONFIGFS_F_HID|USB_SERIAL|HIDRAW|NETFILTER_XT_TARGET_TPROXY|NETFILTER_XT_MATCH_OWNER)=" out/.config || true
 
           if ! grep -q "^CONFIG_MAC80211=y" out/.config; then
             echo "=== ZALEŻNOŚCI MAC80211 W NET/MAC80211/KCONFIG ==="
@@ -154,30 +118,3 @@ jobs:
           fi
 
           make -j$(nproc) O=out $MAKE_ARGS Image.gz dtbo.img
-
-      - name: Package AnyKernel3
-        run: |
-          set -euo pipefail
-          GH="https://github"
-          DOM=".com/tbyool/AnyKernel3.git"
-          rm -rf AnyKernel3
-          git clone --depth=1 "${GH}${DOM}" AnyKernel3
-          if [ -f out/arch/arm64/boot/Image.gz ]; then
-            cp out/arch/arm64/boot/Image.gz AnyKernel3/
-          elif [ -f out/arch/arm64/boot/Image ]; then
-            gzip -c out/arch/arm64/boot/Image > AnyKernel3/Image.gz
-          else
-            echo "BŁĄD: brak Image.gz / Image" >&2
-            exit 1
-          fi
-          if [ -f out/arch/arm64/boot/dtbo.img ]; then
-            cp out/arch/arm64/boot/dtbo.img AnyKernel3/
-          fi
-          find out/arch/arm64/boot/dts/qcom -name "*.dtb" -exec cat {} + > AnyKernel3/dtb.img || true
-          (cd AnyKernel3 && zip -r9 ../Spiteful-WiFi-sweet.zip * -x .git README.md '*placeholder')
-
-      - name: Upload Kernel
-        uses: actions/upload-artifact@v4
-        with:
-          name: Spiteful-WiFi-sweet
-          path: Spiteful-WiFi-sweet.zip
